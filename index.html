@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#121212">
+    <meta name="description" content="Stroop Focus Challenge: Train your brain and reaction speed.">
+    <title>Stroop Focus</title>
+    
+    <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='%231e1e1e'/><path d='M256 64C150 64 64 150 64 256s86 192 192 192 192-86 192-192S362 64 256 64zm0 340c-81 0-148-67-148-148S175 108 256 108s148 67 148 148-67 148-148 148z' fill='%233498db' opacity='0.2'/><path d='M180 200h152v20H266v120h-20V220h-66v-20z' fill='%23e74c3c'/><path d='M256 130c-70 0-126 56-126 126s56 126 126 126' fill='%233498db' opacity='0.8'/></svg>">
+
+    <style>
+        /* --- CSS Variables & Theming --- */
+        :root {
+            --bg-color: #121212;
+            --surface-color: #1e1e1e;
+            --text-color: #ffffff;
+            --text-subtle: #aaaaaa;
+            --primary: #3498db;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --warning: #f1c40f;
+            --overlay-bg: rgba(18, 18, 18, 0.98);
+            --shadow: 0 4px 6px rgba(0,0,0,0.3);
+            --border-radius: 16px;
+        }
+
+        [data-theme="light"] {
+            --bg-color: #f0f2f5;
+            --surface-color: #ffffff;
+            --text-color: #2c3e50;
+            --text-subtle: #636e72;
+            --overlay-bg: rgba(240, 242, 245, 0.98);
+            --shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        
+        body {
+            margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            height: 100dvh; /* Mobile viewport fix */
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* --- Header --- */
+        header {
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--surface-color);
+            box-shadow: var(--shadow);
+            z-index: 10;
+            flex-shrink: 0;
+        }
+
+        .header-group { display: flex; gap: 10px; align-items: center; }
+
+        .icon-btn {
+            background: transparent;
+            color: var(--text-color);
+            font-size: 1.4rem;
+            border: none;
+            padding: 8px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .icon-btn:active { background-color: rgba(128,128,128,0.2); }
+
+        .score-pill {
+            background: var(--bg-color);
+            padding: 5px 12px;
+            border-radius: 12px;
+            font-weight: 800;
+            font-size: 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 60px;
+        }
+        .score-pill span { font-size: 0.65rem; color: var(--text-subtle); text-transform: uppercase; font-weight: 600; }
+
+        /* --- Timer --- */
+        #timer-container {
+            width: 100%;
+            height: 6px;
+            background: var(--surface-color);
+            flex-shrink: 0;
+        }
+        #timer-bar {
+            height: 100%;
+            background: var(--primary);
+            width: 100%;
+            transform-origin: left;
+        }
+
+        /* --- Game Area --- */
+        #game-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            padding: 20px;
+        }
+
+        #challenge-word {
+            /* Responsive Font Sizing */
+            font-size: clamp(3.5rem, 15vw, 6rem);
+            font-weight: 900;
+            text-transform: uppercase;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+            letter-spacing: 1px;
+            line-height: 1;
+            text-align: center;
+        }
+
+        #streak-container {
+            margin-top: 30px;
+            display: flex;
+            gap: 8px;
+            height: 10px;
+        }
+        .streak-dot {
+            width: 25px;
+            height: 8px;
+            background-color: var(--surface-color);
+            border-radius: 4px;
+            transition: background-color 0.2s, transform 0.2s;
+        }
+        .streak-active { 
+            background-color: var(--warning); 
+            box-shadow: 0 0 10px var(--warning);
+            transform: scale(1.2);
+        }
+
+        #lbl-instruction {
+            margin-top: auto;
+            margin-bottom: 10px;
+            opacity: 0.6;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        /* --- Controls --- */
+        #controls {
+            display: flex;
+            /* Allow controls to take up available space but not too much */
+            flex: 0 0 auto; 
+            height: clamp(100px, 20vh, 160px); 
+            width: 100%;
+        }
+        .control-btn {
+            flex: 1;
+            font-size: clamp(1.2rem, 5vw, 1.8rem);
+            font-weight: 800;
+            color: white;
+            text-transform: uppercase;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.1s;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .control-btn:active { opacity: 0.7; }
+        .control-btn span { font-size: 0.7em; font-weight: normal; margin-top: 5px; opacity: 0.9; }
+        
+        #btn-match { background-color: var(--success); }
+        #btn-no-match { background-color: var(--danger); }
+
+        /* --- Overlays & Menus --- */
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--overlay-bg);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            overflow-y: auto;
+            opacity: 1;
+            transition: opacity 0.3s;
+        }
+        
+        .menu-content {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            padding-bottom: 40px;
+        }
+
+        h1 { font-size: clamp(2rem, 8vw, 3rem); margin: 20px 0 10px 0; color: var(--primary); line-height: 1.1; }
+        
+        /* Educational Box */
+        .info-card {
+            background: var(--surface-color);
+            padding: 20px;
+            border-radius: var(--border-radius);
+            text-align: left;
+            box-shadow: var(--shadow);
+            border-left: 5px solid var(--primary);
+        }
+        .info-card h3 { margin: 0 0 10px 0; display: flex; align-items: center; gap: 10px; }
+        .info-card p { margin: 0 0 10px 0; line-height: 1.5; font-size: 0.95rem; color: var(--text-subtle); }
+        .highlight { color: var(--text-color); font-weight: bold; }
+
+        /* Settings */
+        .settings-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .setting-item {
+            background: var(--surface-color);
+            padding: 12px;
+            border-radius: var(--border-radius);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .setting-label { font-size: 0.75rem; color: var(--text-subtle); font-weight: bold; letter-spacing: 0.5px; }
+
+        select, .toggle-btn {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--text-subtle);
+            background: var(--bg-color);
+            color: var(--text-color);
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        /* Primary Buttons */
+        .primary-btn {
+            background-color: var(--primary);
+            color: white;
+            font-size: 1.2rem;
+            padding: 16px;
+            border-radius: 50px;
+            width: 100%;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+            margin-top: 10px;
+        }
+        .secondary-btn {
+            background: transparent;
+            border: 2px solid var(--text-subtle);
+            color: var(--text-color);
+            font-size: 1rem;
+            padding: 12px;
+            border-radius: 50px;
+            width: 100%;
+            font-weight: bold;
+        }
+
+        /* Install Button Special Styling */
+        #btn-install-container.hidden { display: none; }
+        #btn-install {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+            border: none;
+        }
+
+        .hidden { display: none !important; }
+
+        /* Animations */
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-8px, 0, 0); }
+            40%, 60% { transform: translate3d(8px, 0, 0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="overlay" class="overlay">
+        <div class="menu-content">
+            
+            <h1 id="lbl-title">STROOP FOCUS</h1>
+
+            <div id="btn-install-container" class="hidden">
+                <button class="primary-btn" id="btn-install" onclick="installPWA()">⬇ INSTALL APP</button>
+            </div>
+
+            <div id="view-gameover" class="hidden">
+                <div style="font-size: 4rem; font-weight: 900; color: var(--text-color); line-height: 1;" id="final-score">0</div>
+                <p id="lbl-gameover-msg">Game Over</p>
+                <button class="primary-btn" onclick="startGame()" id="btn-restart">PLAY AGAIN</button>
+                <button class="secondary-btn" onclick="showHome()" style="margin-top:10px;" id="btn-home">HOME</button>
+            </div>
+
+            <div id="view-home">
+                
+                <button class="primary-btn" onclick="handleMainAction()" id="btn-main-action">START GAME</button>
+
+                <button class="secondary-btn" onclick="toggleScience()" style="margin-top:10px;" id="btn-science">🧠 SCIENCE & HOW TO PLAY</button>
+
+                <div id="science-section" class="hidden" style="margin-top: 20px;">
+                    <div class="info-card">
+                        <h3 id="lbl-sc-title">The Neuroscience</h3>
+                        
+                        <p id="lbl-sc-1">This game creates a cognitive conflict called the <span class="highlight">Stroop Effect</span>. Your brain automatically reads the word, but your goal is to identify the color.</p>
+                        <p id="lbl-sc-2">This forces your <span class="highlight">Anterior Cingulate Cortex</span> to detect the conflict and your <span class="highlight">Prefrontal Cortex</span> to resolve it by inhibiting the impulse to read.</p>
+                        <h3 id="lbl-htp-title" style="margin-top:15px; border-top:1px solid var(--text-subtle); padding-top:10px;">How To Play</h3>
+                        <p id="lbl-htp-1">1. Look at the <strong>INK COLOR</strong>.</p>
+                        <p id="lbl-htp-2">2. Ignore the text meaning.</p>
+                        <p id="lbl-htp-3">3. If the text says "RED" but is colored Blue, press <strong>NO MATCH</strong>.</p>
+                    </div>
+                </div>
+
+                <div class="settings-grid" style="margin-top: 20px;">
+                    <div class="setting-item" id="setting-diff-container">
+                        <span class="setting-label" id="lbl-difficulty">DIFFICULTY</span>
+                        <select id="difficulty-select">
+                            <option value="6000" id="opt-easy">Easy (6s)</option>
+                            <option value="3000" id="opt-medium" selected>Medium (3s)</option>
+                            <option value="1500" id="opt-hard">Hard (1.5s)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="setting-item">
+                        <span class="setting-label" id="lbl-language">LANGUAGE</span>
+                        <button class="toggle-btn" onclick="toggleLanguage()" id="btn-lang-toggle">EN / RO</button>
+                    </div>
+                    
+                    <div class="setting-item">
+                        <span class="setting-label" id="lbl-theme">THEME</span>
+                        <button class="toggle-btn" onclick="toggleTheme()" id="btn-theme-toggle">🌙 / ☀️</button>
+                    </div>
+
+                    <div class="setting-item hidden" id="setting-quit-container">
+                        <span class="setting-label" id="lbl-reset">RESET</span>
+                        <button class="toggle-btn" style="border-color: var(--danger); color: var(--danger);" onclick="quitGame()" id="btn-quit">QUIT</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <header>
+        <button class="icon-btn" onclick="triggerPause()" id="btn-pause">⏸</button>
+        <div class="header-group">
+            <div class="score-pill">
+                <span id="lbl-score">SCORE</span>
+                <div id="score-display">0</div>
+            </div>
+            <div class="score-pill">
+                <span id="lbl-best">BEST</span>
+                <div id="best-display">0</div>
+            </div>
+        </div>
+    </header>
+
+    <div id="timer-container"><div id="timer-bar"></div></div>
+
+    <div id="game-area">
+        <div id="challenge-word">READY</div>
+        
+        <div id="streak-container">
+            <div class="streak-dot"></div>
+            <div class="streak-dot"></div>
+            <div class="streak-dot"></div>
+            <div class="streak-dot"></div>
+            <div class="streak-dot"></div>
+        </div>
+        <p id="lbl-instruction">Does TEXT match COLOR?</p>
+    </div>
+
+    <div id="controls">
+        <div id="btn-match" class="control-btn" onclick="handleInput(true)">
+            <div id="lbl-match">MATCH</div>
+            <span id="lbl-yes">(Yes)</span>
+        </div>
+        <div id="btn-no-match" class="control-btn" onclick="handleInput(false)">
+            <div id="lbl-nomatch">NO MATCH</div>
+            <span id="lbl-no">(No)</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 0. PWA CONFIGURATION & MANIFEST INJECTION
+         */
+         function initPWA() {
+            // 1. Generate Manifest
+            const iconUrl = document.getElementById('favicon').href;
+            const manifest = {
+                "name": "Stroop Focus",
+                "short_name": "Stroop",
+                "start_url": ".",
+                "display": "standalone",
+                "background_color": "#121212",
+                "theme_color": "#121212",
+                "orientation": "portrait",
+                "icons": [
+                    { "src": iconUrl, "type": "image/svg+xml", "sizes": "512x512" },
+                    { "src": iconUrl, "type": "image/svg+xml", "sizes": "192x192" }
+                ]
+            };
+            const stringManifest = JSON.stringify(manifest);
+            const blob = new Blob([stringManifest], {type: 'application/json'});
+            const manifestURL = URL.createObjectURL(blob);
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = manifestURL;
+            document.head.appendChild(link);
+
+            // 2. Register Service Worker (Required for PWA Install & Offline)
+            if ('serviceWorker' in navigator) {
+                // We use ./sw.js assuming the file is next to index.html
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('SW Registered', reg))
+                    .catch(err => console.log('SW Failed', err));
+            }
+        }
+        
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            // Prevent Chrome 67 and earlier from automatically showing the prompt
+            e.preventDefault();
+            deferredPrompt = e;
+            // Show our install button
+            document.getElementById('btn-install-container').classList.remove('hidden');
+        });
+
+        async function installPWA() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') {
+                    document.getElementById('btn-install-container').classList.add('hidden');
+                }
+                deferredPrompt = null;
+            }
+        }
+
+        initPWA();
+
+        /**
+         * 1. TRANSLATION & CONFIGURATION
+         */
+        const TRANSLATIONS = {
+            en: {
+                title: "STROOP FOCUS",
+                mainStart: "START GAME",
+                mainResume: "RESUME GAME",
+                btnScience: "🧠 SCIENCE & HELP",
+                scTitle: "The Neuroscience",
+                sc1: "This game creates a cognitive conflict called the <span class='highlight'>Stroop Effect</span>. Your brain automatically reads the word, but your goal is to identify the color.",
+                sc2: "This forces your <span class='highlight'>Anterior Cingulate Cortex</span> to detect the conflict and your <span class='highlight'>Prefrontal Cortex</span> to resolve it by inhibiting the impulse to read.",
+                htpTitle: "How To Play",
+                htp1: "1. Look at the <strong>INK COLOR</strong>.",
+                htp2: "2. Ignore the text meaning.",
+                htp3: "3. If the text says 'RED' but is colored Blue, press <strong>NO MATCH</strong>.",
+                difficulty: "DIFFICULTY",
+                optEasy: "Easy (6s)",
+                optMed: "Medium (3s)",
+                optHard: "Hard (1.5s)",
+                lang: "LANGUAGE",
+                theme: "THEME",
+                reset: "RESET",
+                quit: "QUIT RUN",
+                restart: "PLAY AGAIN",
+                home: "MAIN MENU",
+                score: "SCORE",
+                best: "BEST",
+                match: "MATCH",
+                nomatch: "NO MATCH",
+                yes: "(Yes)",
+                no: "(No)",
+                instr: "Does TEXT match COLOR?",
+                gameOverMsg: "Wrong match or time up!",
+                install: "⬇ INSTALL APP",
+                colors: [
+                    { name: "RED", hex: "#e74c3c" },
+                    { name: "BLUE", hex: "#3498db" },
+                    { name: "GREEN", hex: "#2ecc71" },
+                    { name: "YELLOW", hex: "#f1c40f" },
+                    { name: "ORANGE", hex: "#e67e22" },
+                    { name: "PURPLE", hex: "#9b59b6" }
+                ]
+            },
+            ro: {
+                title: "FOCUS STROOP",
+                mainStart: "START JOC",
+                mainResume: "CONTINUĂ",
+                btnScience: "🧠 ȘTIINȚĂ ȘI AJUTOR",
+                scTitle: "Neuroștiința",
+                sc1: "Acest joc creează un conflict cognitiv numit <span class='highlight'>Efectul Stroop</span>. Creierul citește automat cuvântul, dar scopul este să identifici culoarea.",
+                sc2: "Aceasta forțează <span class='highlight'>Cortexul Cingulat Anterior</span> să detecteze conflictul și <span class='highlight'>Cortexul Prefrontal</span> să îl rezolve, inhibând impulsul de a citi.",
+                htpTitle: "Cum se joacă",
+                htp1: "1. Privește <strong>CULOAREA CERNELEI</strong>.",
+                htp2: "2. Ignoră sensul cuvântului.",
+                htp3: "3. Dacă textul zice 'ROȘU' dar e colorat Albastru, apasă <strong>DIFERIT</strong>.",
+                difficulty: "DIFICULTATE",
+                optEasy: "Ușor (6s)",
+                optMed: "Mediu (3s)",
+                optHard: "Greu (1.5s)",
+                lang: "LIMBĂ",
+                theme: "TEMĂ",
+                reset: "RESETARE",
+                quit: "IEȘIRE",
+                restart: "DIN NOU",
+                home: "MENIU PRINCIPAL",
+                score: "SCOR",
+                best: "RECORD",
+                match: "EGAL",
+                nomatch: "DIFERIT",
+                yes: "(Da)",
+                no: "(Nu)",
+                instr: "Se potrivește TEXTUL cu CULOAREA?",
+                gameOverMsg: "Greșit sau timpul a expirat!",
+                install: "⬇ INSTALEAZĂ",
+                colors: [
+                    { name: "ROȘU", hex: "#e74c3c" },
+                    { name: "ALBASTRU", hex: "#3498db" },
+                    { name: "VERDE", hex: "#2ecc71" },
+                    { name: "GALBEN", hex: "#f1c40f" },
+                    { name: "PORTOCALIU", hex: "#e67e22" },
+                    { name: "MOV", hex: "#9b59b6" }
+                ]
+            }
+        };
+
+        /**
+         * 2. STATE VARIABLES
+         */
+        let currentLang = 'en';
+        let currentTheme = 'dark';
+        let score = 0;
+        let streak = 0;
+        let highScore = localStorage.getItem('stroopHighScore') || 0;
+        
+        // Game States
+        let isPlaying = false;
+        let isPaused = false;
+        let timeAllowed = 3000;
+        
+        // Timing
+        let timerStart = 0;
+        let pauseStartTime = 0;
+        let animationFrameId;
+
+        // Logic
+        let currentWordObj = null;
+        let currentInkObj = null;
+
+        /**
+         * 3. UI ELEMENTS REFERENCE
+         */
+        const els = {
+            overlay: document.getElementById('overlay'),
+            viewHome: document.getElementById('view-home'),
+            viewGameOver: document.getElementById('view-gameover'),
+            scienceSection: document.getElementById('science-section'),
+            
+            // Buttons
+            btnMain: document.getElementById('btn-main-action'),
+            btnScience: document.getElementById('btn-science'),
+            diffContainer: document.getElementById('setting-diff-container'),
+            quitContainer: document.getElementById('setting-quit-container'),
+            
+            // Game Area
+            word: document.getElementById('challenge-word'),
+            timerBar: document.getElementById('timer-bar'),
+            score: document.getElementById('score-display'),
+            best: document.getElementById('best-display'),
+            finalScore: document.getElementById('final-score'),
+            streakDots: document.querySelectorAll('.streak-dot'),
+            
+            // Inputs
+            diffSelect: document.getElementById('difficulty-select'),
+            
+            // Labels
+            lblTitle: document.getElementById('lbl-title'),
+            lblScTitle: document.getElementById('lbl-sc-title'),
+            lblSc1: document.getElementById('lbl-sc-1'),
+            lblSc2: document.getElementById('lbl-sc-2'),
+            lblHtpTitle: document.getElementById('lbl-htp-title'),
+            lblHtp1: document.getElementById('lbl-htp-1'),
+            lblHtp2: document.getElementById('lbl-htp-2'),
+            lblHtp3: document.getElementById('lbl-htp-3'),
+            lblDiff: document.getElementById('lbl-difficulty'),
+            optEasy: document.getElementById('opt-easy'),
+            optMed: document.getElementById('opt-medium'),
+            optHard: document.getElementById('opt-hard'),
+            lblLang: document.getElementById('lbl-language'),
+            lblTheme: document.getElementById('lbl-theme'),
+            lblReset: document.getElementById('lbl-reset'),
+            btnQuit: document.getElementById('btn-quit'),
+            btnRestart: document.getElementById('btn-restart'),
+            btnHome: document.getElementById('btn-home'),
+            lblScore: document.getElementById('lbl-score'),
+            lblBest: document.getElementById('lbl-best'),
+            lblMatch: document.getElementById('lbl-match'),
+            lblNoMatch: document.getElementById('lbl-nomatch'),
+            lblYes: document.getElementById('lbl-yes'),
+            lblNo: document.getElementById('lbl-no'),
+            lblInstr: document.getElementById('lbl-instruction'),
+            lblGameOver: document.getElementById('lbl-gameover-msg'),
+            btnInstall: document.getElementById('btn-install')
+        };
+
+        /**
+         * 4. INITIALIZATION
+         */
+        els.best.innerText = highScore;
+        updateLanguageUI();
+
+        /**
+         * 5. GAME LOOP FUNCTIONS
+         */
+        function handleMainAction() {
+            if (isPaused) {
+                resumeGame();
+            } else {
+                startGame();
+            }
+        }
+
+        function startGame() {
+            score = 0;
+            streak = 0;
+            updateStreakUI();
+            updateScoreUI();
+            
+            // Set Difficulty
+            timeAllowed = parseInt(els.diffSelect.value);
+
+            // State Updates
+            isPlaying = true;
+            isPaused = false;
+            
+            // UI Updates
+            els.overlay.classList.add('hidden');
+            els.viewHome.classList.remove('hidden');
+            els.viewGameOver.classList.add('hidden');
+            
+            // Reset Pause UI states
+            els.btnMain.innerText = TRANSLATIONS[currentLang].mainResume;
+            els.diffContainer.classList.add('hidden'); // Cannot change diff while playing
+            els.quitContainer.classList.remove('hidden');
+            els.scienceSection.classList.add('hidden'); // Auto hide help on start
+            
+            // Hide install button while playing
+            document.getElementById('btn-install-container').classList.add('hidden');
+
+            nextRound();
+        }
+
+        function triggerPause() {
+            if (!isPlaying || isPaused) return;
+
+            isPaused = true;
+            pauseStartTime = performance.now();
+            cancelAnimationFrame(animationFrameId);
+
+            // Show Overlay with Resume options
+            els.overlay.classList.remove('hidden');
+            els.viewGameOver.classList.add('hidden');
+            els.viewHome.classList.remove('hidden');
+            
+            // Update button text
+            els.btnMain.innerText = TRANSLATIONS[currentLang].mainResume;
+            
+            // Show install button if available
+            if (deferredPrompt) document.getElementById('btn-install-container').classList.remove('hidden');
+        }
+
+        function resumeGame() {
+            if (!isPaused) return;
+            
+            isPaused = false;
+            
+            // Adjust timer start so we don't lose time
+            const pauseDuration = performance.now() - pauseStartTime;
+            timerStart += pauseDuration;
+
+            els.overlay.classList.add('hidden');
+            updateTimerLoop();
+        }
+
+        function showHome() {
+            // Reset to clean state
+            isPlaying = false;
+            isPaused = false;
+            cancelAnimationFrame(animationFrameId);
+            
+            els.overlay.classList.remove('hidden');
+            els.viewHome.classList.remove('hidden');
+            els.viewGameOver.classList.add('hidden');
+
+            els.btnMain.innerText = TRANSLATIONS[currentLang].mainStart;
+            els.diffContainer.classList.remove('hidden'); // Enable diff selection
+            els.quitContainer.classList.add('hidden');
+            
+            // Show install button if available
+            if (deferredPrompt) document.getElementById('btn-install-container').classList.remove('hidden');
+        }
+
+        function quitGame() {
+            showHome();
+        }
+
+        function nextRound() {
+            // Adaptive speedup logic
+            const baseTime = parseInt(els.diffSelect.value);
+            const speedup = Math.min(baseTime * 0.5, score * 20); 
+            timeAllowed = baseTime - speedup;
+
+            const vocab = TRANSLATIONS[currentLang].colors;
+
+            // 50/50 Match Chance
+            const isMatch = Math.random() < 0.5;
+            const colorIndex = Math.floor(Math.random() * vocab.length);
+            
+            currentWordObj = vocab[colorIndex];
+
+            if (isMatch) {
+                currentInkObj = currentWordObj;
+            } else {
+                let mismatchIndex;
+                do {
+                    mismatchIndex = Math.floor(Math.random() * vocab.length);
+                } while (mismatchIndex === colorIndex);
+                currentInkObj = vocab[mismatchIndex];
+            }
+
+            // Render
+            els.word.innerText = currentWordObj.name;
+            els.word.style.color = currentInkObj.hex;
+            
+            // Accessibility tweak for Yellow on Light Theme
+            if (currentInkObj.name === 'GALBEN' || currentInkObj.name === 'YELLOW') {
+                if (currentTheme === 'light') els.word.style.color = '#d35400'; // Darker orange/yellow
+            }
+
+            // Reset Animations
+            els.word.classList.remove('shake');
+            void els.word.offsetWidth; 
+
+            resetTimer();
+        }
+
+        function handleInput(playerSaidMatch) {
+            if (!isPlaying || isPaused) return;
+
+            const actuallyMatches = (currentWordObj.name === currentInkObj.name);
+            
+            if (playerSaidMatch === actuallyMatches) {
+                score++;
+                streak++;
+                if (streak > 5) streak = 5;
+                updateScoreUI();
+                updateStreakUI();
+                nextRound();
+            } else {
+                gameOver();
+            }
+        }
+
+        /**
+         * 6. TIMER & VISUALS
+         */
+        function resetTimer() {
+            timerStart = performance.now();
+            cancelAnimationFrame(animationFrameId);
+            updateTimerLoop();
+        }
+
+        function updateTimerLoop() {
+            if (!isPlaying || isPaused) return;
+
+            const now = performance.now();
+            const elapsed = now - timerStart;
+            const remaining = timeAllowed - elapsed;
+            const percentage = Math.max(0, (remaining / timeAllowed) * 100);
+
+            els.timerBar.style.width = percentage + "%";
+
+            if (percentage < 30) els.timerBar.style.backgroundColor = "var(--danger)";
+            else els.timerBar.style.backgroundColor = "var(--primary)";
+
+            if (remaining <= 0) {
+                gameOver();
+            } else {
+                animationFrameId = requestAnimationFrame(updateTimerLoop);
+            }
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            cancelAnimationFrame(animationFrameId);
+            els.word.classList.add('shake');
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('stroopHighScore', highScore);
+                els.best.innerText = highScore;
+            }
+
+            setTimeout(() => {
+                els.overlay.classList.remove('hidden');
+                els.viewHome.classList.add('hidden');
+                els.viewGameOver.classList.remove('hidden');
+                els.finalScore.innerText = score;
+                
+                // Show install button if available
+                if (deferredPrompt) document.getElementById('btn-install-container').classList.remove('hidden');
+            }, 500);
+        }
+
+        function updateStreakUI() {
+            els.streakDots.forEach((dot, index) => {
+                if (index < streak) dot.classList.add('streak-active');
+                else dot.classList.remove('streak-active');
+            });
+        }
+        
+        function updateScoreUI() {
+            els.score.innerText = score;
+        }
+
+        /**
+         * 7. SETTINGS & UTILS
+         */
+        function toggleScience() {
+            els.scienceSection.classList.toggle('hidden');
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'en' ? 'ro' : 'en';
+            updateLanguageUI();
+        }
+
+        function toggleTheme() {
+            currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', currentTheme);
+        }
+
+        function updateLanguageUI() {
+            const t = TRANSLATIONS[currentLang];
+            
+            // Update all Text Labels
+            els.lblTitle.innerText = t.title;
+            
+            // Buttons logic update
+            if (isPlaying && isPaused) els.btnMain.innerText = t.mainResume;
+            else els.btnMain.innerText = t.mainStart;
+
+            els.btnScience.innerText = t.btnScience;
+            els.lblScTitle.innerHTML = t.scTitle;
+            els.lblSc1.innerHTML = t.sc1;
+            els.lblSc2.innerHTML = t.sc2;
+            els.lblHtpTitle.innerText = t.htpTitle;
+            els.lblHtp1.innerHTML = t.htp1;
+            els.lblHtp2.innerHTML = t.htp2;
+            els.lblHtp3.innerHTML = t.htp3;
+            
+            els.lblDiff.innerText = t.difficulty;
+            els.optEasy.innerText = t.optEasy;
+            els.optMed.innerText = t.optMed;
+            els.optHard.innerText = t.optHard;
+            
+            els.lblLang.innerText = t.lang;
+            els.lblTheme.innerText = t.theme;
+            els.lblReset.innerText = t.reset;
+            els.btnQuit.innerText = t.quit;
+            els.btnRestart.innerText = t.restart;
+            els.btnHome.innerText = t.home;
+            
+            els.lblScore.innerText = t.score;
+            els.lblBest.innerText = t.best;
+            els.lblMatch.innerText = t.match;
+            els.lblNoMatch.innerText = t.nomatch;
+            els.lblYes.innerText = t.yes;
+            els.lblNo.innerText = t.no;
+            els.lblInstr.innerText = t.instr;
+            els.lblGameOver.innerText = t.gameOverMsg;
+            els.btnInstall.innerText = t.install;
+        }
+
+        // Keyboard inputs
+        window.addEventListener('keydown', (e) => {
+            if (e.key === "Escape" || e.key === " ") {
+                if(isPlaying) triggerPause(); 
+                return;
+            }
+            if (!isPlaying || isPaused) return;
+            if (e.key === "ArrowLeft") handleInput(true);
+            if (e.key === "ArrowRight") handleInput(false);
+        });
+
+    </script>
+</body>
+</html>
